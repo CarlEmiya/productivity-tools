@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分组取货工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#10b981',
+                        neutral: '#64748b',
+                        light: '#f1f5f9',
+                        dark: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .transition-custom {
+                transition: all 0.3s ease;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- 标题区域 -->
+        <header class="mb-8 text-center">
+            <h1 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold text-dark mb-2 text-shadow">
+                <i class="fa fa-cubes text-primary mr-3"></i>分组取货工具
+            </h1>
+            <p class="text-neutral text-lg">每42行为一组，点击取货按钮提取一组内容（自动复制到剪贴板）</p>
+        </header>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 输入区域 -->
+            <div class="bg-white rounded-xl shadow-md p-5 transition-custom hover:shadow-lg">
+                <h2 class="text-xl font-semibold mb-4 text-dark flex items-center">
+                    <i class="fa fa-list-alt text-primary mr-2"></i>输入项目列表
+                </h2>
+                <p class="text-sm text-neutral mb-3">请在下方输入内容，每行代表一个项目</p>
+                <textarea 
+                    id="itemInput" 
+                    class="w-full h-64 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom resize-none"
+                    placeholder="项目1&#10;项目2&#10;项目3&#10;..."></textarea>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <button id="processBtn" class="bg-primary hover:bg-primary/90 text-white px-5 py-2 rounded-lg transition-custom flex items-center">
+                        <i class="fa fa-refresh mr-2"></i>处理列表
+                    </button>
+                    <button id="clearBtn" class="bg-gray-200 hover:bg-gray-300 text-neutral px-5 py-2 rounded-lg transition-custom flex items-center">
+                        <i class="fa fa-trash mr-2"></i>清空
+                    </button>
+                    <button id="pasteBtn" class="bg-gray-200 hover:bg-gray-300 text-neutral px-5 py-2 rounded-lg transition-custom flex items-center">
+                        <i class="fa fa-clipboard mr-2"></i>粘贴
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 结果区域 -->
+            <div class="bg-white rounded-xl shadow-md p-5 transition-custom hover:shadow-lg">
+                <h2 class="text-xl font-semibold mb-4 text-dark flex items-center">
+                    <i class="fa fa-boxes text-secondary mr-2"></i>取货区域
+                </h2>
+                <div class="mb-3 flex justify-between items-center">
+                    <div class="text-neutral">
+                        总项目: <span id="totalItems" class="font-semibold">0</span> | 
+                        总组数: <span id="totalGroups" class="font-semibold">0</span> | 
+                        剩余组: <span id="remainingGroups" class="font-semibold">0</span>
+                    </div>
+                    <div class="text-sm bg-light px-3 py-1 rounded-full">
+                        当前组: <span id="currentGroup" class="font-semibold text-primary">0</span>
+                    </div>
+                </div>
+                
+                <div id="resultContainer" class="w-full h-48 p-3 border border-gray-300 rounded-lg bg-light overflow-auto mb-4">
+                    <div class="text-center text-neutral italic py-10">请先输入内容并处理列表</div>
+                </div>
+                
+                <button id="pickupBtn" class="w-full bg-secondary hover:bg-secondary/90 text-white px-5 py-3 rounded-lg transition-custom flex items-center justify-center text-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                    <i class="fa fa-hand-paper-o mr-2"></i>取货（自动复制）
+                </button>
+                
+                <div class="mt-3 flex justify-center">
+                    <button id="copyBtn" class="bg-gray-200 hover:bg-gray-300 text-neutral px-4 py-2 rounded-lg transition-custom flex items-center" disabled>
+                        <i class="fa fa-copy mr-2"></i>复制当前组
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 历史记录区域 -->
+        <div class="mt-6 bg-white rounded-xl shadow-md p-5 transition-custom hover:shadow-lg">
+            <h2 class="text-xl font-semibold mb-4 text-dark flex items-center">
+                <i class="fa fa-history text-neutral mr-2"></i>已取货记录
+            </h2>
+            <div id="historyContainer" class="w-full p-3 border border-gray-300 rounded-lg bg-light min-h-[100px]">
+                <div class="text-center text-neutral italic py-4">暂无取货记录</div>
+            </div>
+            <div class="mt-3 flex justify-end">
+                <button id="clearHistoryBtn" class="bg-gray-200 hover:bg-gray-300 text-neutral px-4 py-2 rounded-lg transition-custom flex items-center" disabled>
+                    <i class="fa fa-trash mr-2"></i>清空记录
+                </button>
+            </div>
+        </div>
+        
+        <!-- 说明区域 -->
+        <div class="mt-6 bg-light rounded-xl p-5 text-neutral">
+            <h3 class="font-semibold mb-2 flex items-center">
+                <i class="fa fa-info-circle mr-2"></i>使用说明
+            </h3>
+            <ul class="list-disc pl-5 space-y-1 text-sm">
+                <li>在左侧文本框中输入项目，每行一个项目</li>
+                <li>点击"处理列表"按钮将项目按每42个一组进行分组</li>
+                <li>点击"取货"按钮获取一组项目，内容会自动复制到剪贴板</li>
+                <li>已取货的组会显示在历史记录区域，可查看详情或重新复制</li>
+            </ul>
+        </div>
+    </div>
+    
+    <!-- 详情模态框 -->
+    <div id="detailModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[80vh] overflow-hidden">
+            <div class="p-4 border-b flex justify-between items-center">
+                <h3 class="text-lg font-semibold" id="modalTitle">第 X 组详情</h3>
+                <button id="closeModal" class="text-neutral hover:text-dark">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-4 overflow-auto max-h-[calc(80vh-120px)]" id="modalContent">
+                <!-- 详情内容将在这里显示 -->
+            </div>
+            <div class="p-4 border-t flex justify-end">
+                <button id="copyModalBtn" class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg transition-custom flex items-center">
+                    <i class="fa fa-copy mr-2"></i>复制本组内容
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <footer class="mt-10 py-4 text-center text-neutral text-sm">
+        <p>分组取货工具 &copy; 2023</p>
+    </footer>
+
+    <script>
+        // 全局变量
+        let items = [];          // 所有项目
+        let groups = [];         // 分组后的项目
+        let currentGroupIndex = 0; // 当前组索引
+        let pickedGroups = [];   // 已取货的组
+        let currentModalGroup = null; // 当前模态框显示的组
+
+        // DOM元素
+        const itemInput = document.getElementById('itemInput');
+        const processBtn = document.getElementById('processBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const pasteBtn = document.getElementById('pasteBtn');
+        const pickupBtn = document.getElementById('pickupBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const resultContainer = document.getElementById('resultContainer');
+        const historyContainer = document.getElementById('historyContainer');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const totalItemsEl = document.getElementById('totalItems');
+        const totalGroupsEl = document.getElementById('totalGroups');
+        const remainingGroupsEl = document.getElementById('remainingGroups');
+        const currentGroupEl = document.getElementById('currentGroup');
+        const detailModal = document.getElementById('detailModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalContent = document.getElementById('modalContent');
+        const closeModal = document.getElementById('closeModal');
+        const copyModalBtn = document.getElementById('copyModalBtn');
+
+        // 初始化
+        function init() {
+            updateUI();
+            setupEventListeners();
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            processBtn.addEventListener('click', processList);
+            clearBtn.addEventListener('click', clearInput);
+            pasteBtn.addEventListener('click', pasteFromClipboard);
+            pickupBtn.addEventListener('click', pickupGroup);
+            copyBtn.addEventListener('click', copyCurrentGroup);
+            clearHistoryBtn.addEventListener('click', clearHistory);
+            closeModal.addEventListener('click', () => {
+                detailModal.classList.add('hidden');
+                currentModalGroup = null;
+            });
+            copyModalBtn.addEventListener('click', copyModalGroup);
+            
+            // 点击模态框外部关闭
+            detailModal.addEventListener('click', (e) => {
+                if (e.target === detailModal) {
+                    detailModal.classList.add('hidden');
+                    currentModalGroup = null;
+                }
+            });
+        }
+
+        // 处理列表，分成每组42项
+        function processList() {
+            // 获取输入的内容并分割成行
+            const input = itemInput.value.trim();
+            if (!input) {
+                showMessage(resultContainer, '请输入内容后再处理', 'warning');
+                return;
+            }
+            
+            // 分割成行，过滤空行
+            items = input.split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+            
+            // 每42行一组进行分组
+            groups = [];
+            const groupSize = 42;
+            for (let i = 0; i < items.length; i += groupSize) {
+                groups.push(items.slice(i, i + groupSize));
+            }
+            
+            // 重置状态
+            currentGroupIndex = 0;
+            pickedGroups = [];
+            
+            // 更新UI
+            updateUI();
+            showMessage(resultContainer, `已成功处理 ${items.length} 个项目，分为 ${groups.length} 组`, 'success');
+            
+            // 短暂延迟后显示第一组
+            setTimeout(() => {
+                displayCurrentGroup();
+            }, 1000);
+        }
+
+        // 显示当前组
+        function displayCurrentGroup() {
+            if (groups.length === 0 || currentGroupIndex >= groups.length) {
+                resultContainer.innerHTML = '<div class="text-center text-neutral italic">没有更多组了</div>';
+                return;
+            }
+            
+            const group = groups[currentGroupIndex];
+            let html = '<ul class="space-y-1 text-sm">';
+            
+            group.forEach((item, index) => {
+                // 计算原始序号（从1开始）
+                const originalIndex = currentGroupIndex * 42 + index + 1;
+                html += `<li class="flex items-start">
+                            <span class="inline-block w-6 text-center text-xs bg-primary/10 text-primary rounded-full mr-2 mt-0.5">${originalIndex}</span>
+                            <span>${item}</span>
+                        </li>`;
+            });
+            
+            html += '</ul>';
+            resultContainer.innerHTML = html;
+        }
+
+        // 取货操作
+        function pickupGroup() {
+            if (groups.length === 0 || currentGroupIndex >= groups.length) {
+                showMessage(resultContainer, '没有更多组可以取货了', 'warning');
+                return;
+            }
+            
+            // 将当前组添加到已取货记录
+            const currentGroup = {
+                index: currentGroupIndex + 1,
+                items: groups[currentGroupIndex]
+            };
+            pickedGroups.push(currentGroup);
+            
+            // 自动复制当前组内容到剪贴板
+            const groupText = currentGroup.items.join('\n');
+            navigator.clipboard.writeText(groupText).then(() => {
+                // 显示取货成功和复制成功的动画效果
+                resultContainer.classList.add('bg-green-50', 'border-green-200');
+                
+                // 显示复制成功提示
+                const tempMsg = document.createElement('div');
+                tempMsg.className = 'fixed top-4 right-4 bg-green-100 text-green-800 px-4 py-2 rounded-lg shadow-lg z-40 flex items-center';
+                tempMsg.innerHTML = '<i class="fa fa-check-circle mr-2"></i>已取货并复制到剪贴板';
+                document.body.appendChild(tempMsg);
+                
+                setTimeout(() => {
+                    resultContainer.classList.remove('bg-green-50', 'border-green-200');
+                    tempMsg.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                    setTimeout(() => tempMsg.remove(), 500);
+                }, 2000);
+            }).catch(err => {
+                console.error('无法复制内容: ', err);
+                showMessage(resultContainer, '取货成功，但复制失败', 'warning');
+            });
+            
+            // 移动到下一组
+            currentGroupIndex++;
+            
+            // 更新UI
+            updateUI();
+            displayCurrentGroup();
+            updateHistory();
+        }
+
+        // 更新历史记录
+        function updateHistory() {
+            if (pickedGroups.length === 0) {
+                historyContainer.innerHTML = '<div class="text-center text-neutral italic py-4">暂无取货记录</div>';
+                clearHistoryBtn.disabled = true;
+                return;
+            }
+            
+            clearHistoryBtn.disabled = false;
+            
+            let html = '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">';
+            
+            pickedGroups.forEach((record, index) => {
+                html += `
+                <div class="bg-white p-3 rounded border border-gray-200">
+                    <div class="font-medium text-sm mb-2 flex justify-between">
+                        <span>第 ${record.index} 组</span>
+                        <span class="text-xs text-neutral">${record.items.length} 个项目</span>
+                    </div>
+                    <div class="text-xs text-neutral line-clamp-2 mb-3">
+                        ${record.items.slice(0, 3).join('、')}${record.items.length > 3 ? '...' : ''}
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="view-detail-btn text-xs bg-blue-50 hover:bg-blue-100 text-primary px-2 py-1 rounded flex-1" data-index="${index}">
+                            <i class="fa fa-eye mr-1"></i>查看详情
+                        </button>
+                        <button class="copy-history-btn text-xs bg-gray-100 hover:bg-gray-200 text-neutral px-2 py-1 rounded flex-1" data-index="${index}">
+                            <i class="fa fa-copy mr-1"></i>复制
+                        </button>
+                    </div>
+                </div>
+                `;
+            });
+            
+            html += '</div>';
+            historyContainer.innerHTML = html;
+            
+            // 为历史记录中的按钮添加事件监听
+            document.querySelectorAll('.view-detail-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const index = parseInt(e.currentTarget.dataset.index);
+                    showGroupDetail(index);
+                });
+            });
+            
+            document.querySelectorAll('.copy-history-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const index = parseInt(e.currentTarget.dataset.index);
+                    copyHistoryGroup(index);
+                });
+            });
+        }
+
+        // 显示组详情
+        function showGroupDetail(index) {
+            if (index < 0 || index >= pickedGroups.length) return;
+            
+            const group = pickedGroups[index];
+            currentModalGroup = group;
+            
+            // 更新模态框内容
+            modalTitle.textContent = `第 ${group.index} 组详情`;
+            
+            let html = '<ul class="space-y-1 text-sm">';
+            group.items.forEach((item, idx) => {
+                // 计算原始序号（从1开始）
+                const originalIndex = (group.index - 1) * 42 + idx + 1;
+                html += `<li class="flex items-start">
+                            <span class="inline-block w-6 text-center text-xs bg-primary/10 text-primary rounded-full mr-2 mt-0.5">${originalIndex}</span>
+                            <span>${item}</span>
+                        </li>`;
+            });
+            html += '</ul>';
+            
+            modalContent.innerHTML = html;
+            
+            // 显示模态框
+            detailModal.classList.remove('hidden');
+        }
+
+        // 复制模态框中的组
+        function copyModalGroup() {
+            if (!currentModalGroup) return;
+            
+            const groupText = currentModalGroup.items.join('\n');
+            
+            navigator.clipboard.writeText(groupText).then(() => {
+                // 显示复制成功的反馈
+                const originalText = copyModalBtn.innerHTML;
+                copyModalBtn.innerHTML = '<i class="fa fa-check mr-2"></i>已复制';
+                copyModalBtn.classList.remove('bg-primary', 'hover:bg-primary/90');
+                copyModalBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                
+                setTimeout(() => {
+                    copyModalBtn.innerHTML = originalText;
+                    copyModalBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                    copyModalBtn.classList.add('bg-primary', 'hover:bg-primary/90');
+                }, 2000);
+            }).catch(err => {
+                console.error('无法复制内容: ', err);
+                alert('复制失败，请手动复制');
+            });
+        }
+
+        // 复制历史记录中的组
+        function copyHistoryGroup(index) {
+            if (index < 0 || index >= pickedGroups.length) return;
+            
+            const group = pickedGroups[index];
+            const groupText = group.items.join('\n');
+            
+            navigator.clipboard.writeText(groupText).then(() => {
+                // 显示复制成功的反馈
+                const allBtns = document.querySelectorAll('.copy-history-btn');
+                const btn = allBtns[index];
+                const originalText = btn.innerHTML;
+                
+                btn.innerHTML = '<i class="fa fa-check mr-1"></i>已复制';
+                btn.classList.remove('bg-gray-100', 'hover:bg-gray-200', 'text-neutral');
+                btn.classList.add('bg-green-100', 'text-green-700');
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('bg-green-100', 'text-green-700');
+                    btn.classList.add('bg-gray-100', 'hover:bg-gray-200', 'text-neutral');
+                }, 2000);
+            }).catch(err => {
+                console.error('无法复制内容: ', err);
+                alert('复制失败，请手动复制');
+            });
+        }
+
+        // 复制当前组到剪贴板
+        function copyCurrentGroup() {
+            if (groups.length === 0 || currentGroupIndex >= groups.length) {
+                showMessage(resultContainer, '没有可复制的组', 'warning');
+                return;
+            }
+            
+            const groupText = groups[currentGroupIndex].join('\n');
+            
+            navigator.clipboard.writeText(groupText).then(() => {
+                // 显示复制成功的反馈
+                const originalText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '<i class="fa fa-check mr-2"></i>已复制';
+                copyBtn.classList.remove('bg-gray-200', 'hover:bg-gray-300');
+                copyBtn.classList.add('bg-green-100', 'text-green-700');
+                
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalText;
+                    copyBtn.classList.remove('bg-green-100', 'text-green-700');
+                    copyBtn.classList.add('bg-gray-200', 'hover:bg-gray-300');
+                }, 2000);
+            }).catch(err => {
+                console.error('无法复制内容: ', err);
+                showMessage(resultContainer, '复制失败，请手动复制', 'error');
+            });
+        }
+
+        // 清空输入
+        function clearInput() {
+            if (confirm('确定要清空输入内容吗？')) {
+                itemInput.value = '';
+                items = [];
+                groups = [];
+                currentGroupIndex = 0;
+                pickedGroups = [];
+                updateUI();
+                resultContainer.innerHTML = '<div class="text-center text-neutral italic py-10">请先输入内容并处理列表</div>';
+                updateHistory();
+                detailModal.classList.add('hidden');
+                currentModalGroup = null;
+            }
+        }
+
+        // 清空历史记录
+        function clearHistory() {
+            if (confirm('确定要清空取货记录吗？')) {
+                pickedGroups = [];
+                updateHistory();
+                detailModal.classList.add('hidden');
+                currentModalGroup = null;
+            }
+        }
+
+        // 粘贴剪贴板内容
+        function pasteFromClipboard() {
+            navigator.clipboard.readText().then(text => {
+                itemInput.value = text;
+            }).catch(err => {
+                console.error('无法读取剪贴板内容: ', err);
+                showMessage(resultContainer, '粘贴失败，请手动粘贴', 'error');
+            });
+        }
+
+        // 显示消息
+        function showMessage(container, message, type = 'info') {
+            let bgColor, textColor, icon;
+            
+            switch(type) {
+                case 'success':
+                    bgColor = 'bg-green-50';
+                    textColor = 'text-green-700';
+                    icon = 'fa-check-circle';
+                    break;
+                case 'warning':
+                    bgColor = 'bg-yellow-50';
+                    textColor = 'text-yellow-700';
+                    icon = 'fa-exclamation-triangle';
+                    break;
+                case 'error':
+                    bgColor = 'bg-red-50';
+                    textColor = 'text-red-700';
+                    icon = 'fa-times-circle';
+                    break;
+                default:
+                    bgColor = 'bg-blue-50';
+                    textColor = 'text-blue-700';
+                    icon = 'fa-info-circle';
+            }
+            
+            container.innerHTML = `
+                <div class="text-center ${bgColor} ${textColor} py-10 rounded">
+                    <i class="fa ${icon} mr-2"></i>${message}
+                </div>
+            `;
+        }
+
+        // 更新UI状态
+        function updateUI() {
+            // 更新统计信息
+            totalItemsEl.textContent = items.length;
+            totalGroupsEl.textContent = groups.length;
+            remainingGroupsEl.textContent = Math.max(0, groups.length - currentGroupIndex);
+            currentGroupEl.textContent = groups.length > 0 ? currentGroupIndex + 1 : 0;
+            
+            // 更新按钮状态
+            pickupBtn.disabled = groups.length === 0 || currentGroupIndex >= groups.length;
+            copyBtn.disabled = groups.length === 0 || currentGroupIndex >= groups.length;
+        }
+
+        // 初始化应用
+        init();
+    </script>
+</body>
+</html>

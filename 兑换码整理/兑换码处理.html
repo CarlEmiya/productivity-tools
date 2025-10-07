@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>兑换码处理工具</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            font-family: monospace;
+            margin-bottom: 20px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            margin: 10px 0;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .result {
+            margin-top: 20px;
+            display: grid;
+            gap: 20px;
+        }
+        .group {
+            background-color: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+        .group-header {
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .code-line {
+            font-family: monospace;
+            margin: 8px 0;
+            padding: 5px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .copy-btn {
+            background-color: #2196F3;
+            margin-left: 10px;
+        }
+        .copy-btn:hover {
+            background-color: #0b7dda;
+        }
+        .clear-btn {
+            background-color: #f44336;
+        }
+        .clear-btn:hover {
+            background-color: #d32f2f;
+        }
+        .group-copy-btn {
+            background-color: #2196F3;
+            padding: 5px 10px;
+            font-size: 14px;
+        }
+        .group-content {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>兑换码处理工具</h1>
+        
+        <div>
+            <label for="inputCodes">请输入兑换码（格式如示例）：</label>
+            <textarea id="inputCodes" placeholder="直播3天：600合成玉：
+MSDFHGMKJTHESLHSDFHGMKJTHEQISDFHGMKJTHEPSM4O5L
+GDSDFHGMKJTHES7NSDFHGMKJTHEGSDFHGMKJTHE3VLODMF
+
+直播5天：800合成玉：
+6NVEO4ZJSDFHGMKJTHELISDFHGMKJTHEFSUK
+SDFHGMKJTHEQVWI23OSDFHGMKJTHESSDSDFHGMKJTHEUWN
+
+直播11天，800合成玉：
+M4O5HNHJSDFHGMKJTHEOLVYDKK
+AB3F87SDFHGMKJTHESDFHGMKJTHED"></textarea>
+        </div>
+        
+        <div class="controls">
+            <button id="processBtn">处理兑换码</button>
+            <div>
+                <button id="clearBtn" class="clear-btn">清空</button>
+                <button id="copyBtn" class="copy-btn">复制全部结果</button>
+            </div>
+        </div>
+        
+        <div id="result" class="result">处理结果将显示在这里...</div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputCodes = document.getElementById('inputCodes');
+            const processBtn = document.getElementById('processBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const resultDiv = document.getElementById('result');
+            
+            // 处理按钮点击事件
+            processBtn.addEventListener('click', function() {
+                const text = inputCodes.value.trim();
+                if (!text) {
+                    resultDiv.textContent = '请输入兑换码！';
+                    return;
+                }
+                
+                try {
+                    const result = processRedemptionCodes(text);
+                    displayResults(result);
+                } catch (error) {
+                    resultDiv.textContent = '处理出错：' + error.message;
+                }
+            });
+            
+            // 清空按钮点击事件
+            clearBtn.addEventListener('click', function() {
+                inputCodes.value = '';
+                resultDiv.textContent = '处理结果将显示在这里...';
+            });
+            
+            // 复制全部结果按钮点击事件
+            copyBtn.addEventListener('click', function() {
+                if (resultDiv.textContent !== '处理结果将显示在这里...') {
+                    let allText = '';
+                    document.querySelectorAll('.group').forEach((group, index) => {
+                        if (index > 0) allText += '\n\n';
+                        // 获取组标题文本
+                        allText += group.querySelector('.group-header span').textContent + '\n';
+                        // 获取组内容
+                        group.querySelectorAll('.code-line').forEach(line => {
+                            allText += line.textContent + '\n';
+                        });
+                    });
+                    
+                    navigator.clipboard.writeText(allText)
+                        .then(() => {
+                            const originalText = copyBtn.textContent;
+                            copyBtn.textContent = '已复制全部！';
+                            setTimeout(() => {
+                                copyBtn.textContent = originalText;
+                            }, 2000);
+                        })
+                        .catch(err => {
+                            console.error('复制失败:', err);
+                            alert('复制失败，请手动复制');
+                        });
+                }
+            });
+            
+            // 处理兑换码的主函数
+            function processRedemptionCodes(text) {
+                // 按空行分割不同类别
+                const categories = text.split(/\n\s*\n/).filter(Boolean);
+                
+                if (categories.length === 0) {
+                    throw new Error('无法识别兑换码格式');
+                }
+                
+                // 解析每个类别
+                const parsedCategories = categories.map(category => {
+                    const lines = category.split('\n').filter(Boolean);
+                    const titleLine = lines[0];
+                    
+                    // 解析标题行，支持逗号或冒号分隔，提取数值和单位
+                    // 匹配格式：[标题] [分隔符] [数值] [单位]
+                    const titleMatch = titleLine.match(/(.+?)[,，:：]\s*(\d+)\s*([^\n,，:：]+?)\s*[,，:：]?/);
+                    
+                    if (!titleMatch) {
+                        return {
+                            title: titleLine,
+                            value: 0,
+                            unit: '',
+                            codes: lines.slice(1)
+                        };
+                    }
+                    
+                    const categoryName = titleMatch[1].trim();
+                    const value = parseInt(titleMatch[2].replace(/,/g, ''), 10) || 0;
+                    const unit = titleMatch[3].trim();
+                    
+                    return {
+                        title: categoryName,
+                        value: value,
+                        unit: unit,
+                        codes: lines.slice(1)
+                    };
+                });
+                
+                // 创建分组
+                const groups = [];
+                
+                // 找出最大的兑换码数量
+                const maxCodesCount = Math.max(...parsedCategories.map(cat => cat.codes.length));
+                
+                // 为每个组创建数据
+                for (let i = 0; i < maxCodesCount; i++) {
+                    const group = {
+                        items: [],
+                        totalValue: 0,
+                        units: new Map()
+                    };
+                    
+                    parsedCategories.forEach(category => {
+                        if (i < category.codes.length) {
+                            const code = category.codes[i];
+                            const value = category.value || 0;
+                            
+                            group.items.push({
+                                title: category.title,
+                                value: value,
+                                unit: category.unit,
+                                code: code
+                            });
+                            
+                            group.totalValue += value;
+                            
+                            // 累计不同单位的总和
+                            if (category.unit) {
+                                const currentValue = group.units.get(category.unit) || 0;
+                                group.units.set(category.unit, currentValue + value);
+                            }
+                        }
+                    });
+                    
+                    groups.push(group);
+                }
+                
+                return groups;
+            }
+            
+            // 显示结果
+            function displayResults(groups) {
+                resultDiv.innerHTML = '';
+                
+                groups.forEach((group, index) => {
+                    const groupDiv = document.createElement('div');
+                    groupDiv.className = 'group';
+                    
+                    // 创建组标题
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'group-header';
+                    
+                    // 构建总和文本
+                    let totalText = `第${index + 1}组：`;
+                    
+                    // 如果所有项都是同一单位
+                    if (group.units.size === 1) {
+                        const [unit, value] = Array.from(group.units.entries())[0];
+                        totalText += `${value}${unit}`;
+                    } 
+                    // 如果有多个不同单位
+                    else if (group.units.size > 1) {
+                        const unitTexts = Array.from(group.units.entries())
+                            .map(([unit, value]) => `${value}${unit}`)
+                            .join('，');
+                        totalText += unitTexts;
+                    }
+                    // 如果没有单位信息
+                    else {
+                        totalText += `总值：${group.totalValue}`;
+                    }
+                    
+                    headerDiv.innerHTML = `<span>${totalText}</span>`;
+                    
+                    // 添加组复制按钮
+                    const groupCopyBtn = document.createElement('button');
+                    groupCopyBtn.className = 'group-copy-btn';
+                    groupCopyBtn.textContent = '复制本组';
+                    groupCopyBtn.addEventListener('click', function() {
+                        let groupText = totalText + '\n内容：\n';
+                        group.items.forEach(item => {
+                            groupText += `${item.value}${item.unit ? item.unit : ''}：${item.code}\n`;
+                        });
+                        
+                        navigator.clipboard.writeText(groupText)
+                            .then(() => {
+                                const originalText = groupCopyBtn.textContent;
+                                groupCopyBtn.textContent = '已复制！';
+                                setTimeout(() => {
+                                    groupCopyBtn.textContent = originalText;
+                                }, 2000);
+                            })
+                            .catch(err => {
+                                console.error('复制失败:', err);
+                                alert('复制失败，请手动复制');
+                            });
+                    });
+                    
+                    headerDiv.appendChild(groupCopyBtn);
+                    groupDiv.appendChild(headerDiv);
+                    
+                    // 添加内容标题
+                    const contentHeader = document.createElement('div');
+                    contentHeader.textContent = '内容：';
+                    contentHeader.style.marginTop = '10px';
+                    contentHeader.style.fontWeight = 'bold';
+                    groupDiv.appendChild(contentHeader);
+                    
+                    // 添加每个兑换码
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'group-content';
+                    
+                    group.items.forEach(item => {
+                        const codeDiv = document.createElement('div');
+                        codeDiv.className = 'code-line';
+                        codeDiv.textContent = `${item.value}${item.unit ? item.unit : ''}：${item.code}`;
+                        contentDiv.appendChild(codeDiv);
+                    });
+                    
+                    groupDiv.appendChild(contentDiv);
+                    resultDiv.appendChild(groupDiv);
+                });
+                
+                if (groups.length === 0) {
+                    resultDiv.textContent = '没有找到有效的兑换码';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
